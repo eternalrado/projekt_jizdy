@@ -34,7 +34,7 @@
       min-height: 100vh;
       padding: env(safe-area-inset-top, 16px) 16px 40px 16px;
     }
-    .container { max-width: 480px; margin: 0 auto; }
+    .container { max-width: 500px; margin: 0 auto; }
     h1 { font-size: 1.5rem; font-weight: 700; }
     .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
 
@@ -84,14 +84,14 @@
       border-radius: 14px; padding: 12px 14px;
       margin-bottom: 10px; display: flex;
       justify-content: space-between; align-items: center;
-      transition: 0.15s;
+      gap: 10px; transition: 0.15s;
     }
     .day-card.status-nezaplaceno { border-color: var(--red); background: var(--red-bg); }
     .day-card.status-odeslano { border-color: var(--orange); background: var(--orange-bg); }
-    .day-card.status-zaplaceno { border-color: var(--green); background: var(--green-bg); opacity: 0.9; }
-    .day-card.status-none { border-color: var(--border); opacity: 0.65; }
+    .day-card.status-zaplaceno { border-color: var(--green); background: var(--green-bg); opacity: 0.92; }
+    .day-card.status-none { border-color: var(--border); opacity: 0.72; }
 
-    .day-info .date { font-weight: 700; font-size: 1rem; }
+    .day-info .date { font-weight: 700; font-size: 0.98rem; }
     .day-info .shift { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
     .badge {
       display: inline-block; padding: 2px 7px; border-radius: 6px;
@@ -100,12 +100,13 @@
     }
     .badge.R { background: #0284c7; }
     .badge.N { background: #6d28d9; }
+    .badge.OFF { background: #475569; color: #cbd5e1; }
 
-    .toggles { display: flex; gap: 6px; }
+    .toggles { display: flex; gap: 5px; flex-shrink: 0; }
     .toggle-btn {
-      padding: 8px 11px; border-radius: 10px; border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.7); color: var(--muted);
-      font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.75); color: var(--muted);
+      font-size: 0.78rem; font-weight: 600; cursor: pointer;
     }
     .toggle-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
     .toggle-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -372,7 +373,7 @@
   function getRow(kolega, iso, shift) {
     const existing = dbCache[`${kolega}|${iso}`];
     if (existing) return existing;
-    // Výchozí stav: pokud je směna (R nebo N), obě jízdy jsou zapnuté!
+    // Výchozí stav: pracovní dny mají předkliknuté obě jízdy, volné dny nic
     return {
       kolega,
       datum: iso,
@@ -402,9 +403,8 @@
     days.forEach(d => {
       const iso = toISO(d);
       const shift = getShift(d);
-      if (!shift) return; // Zobrazujeme jen pracovní směny A
-
       const row = getRow(name, iso, shift);
+      const bothActive = row.jizda_tam && row.jizda_zpet;
       const rides = (row.jizda_tam ? 1 : 0) + (row.jizda_zpet ? 1 : 0);
       const locked = row.stav === 'zaplaceno';
 
@@ -413,18 +413,22 @@
       }
 
       const statusClass = rides === 0 ? 'status-none' : `status-${row.stav}`;
+      const badgeClass = shift === 'R' ? 'R' : shift === 'N' ? 'N' : 'OFF';
+      const badgeText = shift === 'R' ? 'Ranní' : shift === 'N' ? 'Noční' : 'Volno';
+
       const card = document.createElement('div');
       card.className = `day-card ${statusClass}`;
       card.innerHTML = `
         <div class="day-info">
           <div class="date">${DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.
-            <span class="badge ${shift}">${shift === 'R' ? 'Ranní' : 'Noční'}</span>
+            <span class="badge ${badgeClass}">${badgeText}</span>
           </div>
-          <div class="shift">${rides * PRICE_ONE_WAY} Kč · ${row.stav}</div>
+          <div class="shift">${rides * PRICE_ONE_WAY} Kč · ${rides === 0 ? 'nejede' : row.stav}</div>
         </div>
         <div class="toggles">
-          <button class="toggle-btn ${row.jizda_tam ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="toggleRide('${name}','${iso}','${shift}','tam')">Tam</button>
-          <button class="toggle-btn ${row.jizda_zpet ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="toggleRide('${name}','${iso}','${shift}','zpet')">Zpět</button>
+          <button class="toggle-btn ${bothActive ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="setRideMode('${name}','${iso}','${shift}','both')">Obě</button>
+          <button class="toggle-btn ${row.jizda_tam && !bothActive ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="setRideMode('${name}','${iso}','${shift}','tam')">Tam</button>
+          <button class="toggle-btn ${row.jizda_zpet && !bothActive ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="setRideMode('${name}','${iso}','${shift}','zpet')">Zpět</button>
         </div>
       `;
       list.appendChild(card);
@@ -440,11 +444,23 @@
     }
   }
 
-  async function toggleRide(name, iso, shift, dir) {
+  async function setRideMode(name, iso, shift, mode) {
     const row = getRow(name, iso, shift);
     if (row.stav === 'zaplaceno') return;
-    if (dir === 'tam') row.jizda_tam = !row.jizda_tam;
-    if (dir === 'zpet') row.jizda_zpet = !row.jizda_zpet;
+
+    const bothActive = row.jizda_tam && row.jizda_zpet;
+    if (mode === 'both') {
+      row.jizda_tam = !bothActive;
+      row.jizda_zpet = !bothActive;
+    } else if (mode === 'tam') {
+      const onlyTam = row.jizda_tam && !row.jizda_zpet;
+      row.jizda_tam = !onlyTam;
+      row.jizda_zpet = false;
+    } else if (mode === 'zpet') {
+      const onlyZpet = !row.jizda_tam && row.jizda_zpet;
+      row.jizda_tam = false;
+      row.jizda_zpet = !onlyZpet;
+    }
 
     const { error } = await sb.from('jizdy').upsert({
       kolega: name,
@@ -482,7 +498,6 @@
     days.forEach(d => {
       const iso = toISO(d);
       const shift = getShift(d);
-      if (!shift) return;
       const row = getRow(currentUser, iso, shift);
       if ((row.jizda_tam || row.jizda_zpet) && row.stav === 'nezaplaceno') {
         upserts.push({
@@ -520,7 +535,6 @@
       let unpaid = 0, sent = 0, paid = 0;
       days.forEach(d => {
         const shift = getShift(d);
-        if (!shift) return;
         const row = getRow(name, toISO(d), shift);
         const sum = ((row.jizda_tam ? 1 : 0) + (row.jizda_zpet ? 1 : 0)) * PRICE_ONE_WAY;
         if (row.stav === 'nezaplaceno') unpaid += sum;
@@ -547,7 +561,6 @@
     days.forEach(d => {
       const iso = toISO(d);
       const shift = getShift(d);
-      if (!shift) return;
       const row = getRow(name, iso, shift);
       if ((row.jizda_tam || row.jizda_zpet) && row.stav !== 'zaplaceno') {
         upserts.push({
