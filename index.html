@@ -38,6 +38,19 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
 
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+
+  <!-- Úvodní obrazovka: Kdo jsi? -->
+  <div id="whoModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 text-center">
+      <div>
+        <h2 class="text-xl font-extrabold tracking-tight">Kdo jsi?</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Vyber svůj profil pro Směnu A</p>
+      </div>
+      <div id="whoButtons" class="space-y-2.5"></div>
+    </div>
+  </div>
+
   <!-- Horní lišta -->
   <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
@@ -52,7 +65,10 @@
           <p id="syncStatusText" class="text-xs text-slate-500 dark:text-slate-400 font-medium">Směna A · 12h cyklus</p>
         </div>
       </div>
-
+    <div class="flex items-center gap-2">
+        <button id="switchUserBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition active:scale-95">
+          Změnit
+        </button>
       <button id="openSettingsBtn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95" aria-label="Nastavení">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -192,9 +208,9 @@
       <!-- Admin sekce -->
       <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-3 border border-slate-200/70 dark:border-slate-700/70">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Admin (PIN 1337)</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Admin panel</span>
           <button id="adminUnlockBtn" class="text-xs font-semibold px-3 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900">
-            Odemknout
+            PIN
           </button>
         </div>
         <div id="adminPanel" class="hidden space-y-2.5">
