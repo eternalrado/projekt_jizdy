@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <title>Spolujízda – Směna A</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.16);
+      --orange: #f59e0b;
+      --orange-bg: rgba(245, 158, 11, 0.16);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.16);
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: env(safe-area-inset-top, 16px) 16px 40px 16px;
+    }
+    .container { max-width: 480px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+    /* Úvodní výběr osoby */
+    .picker {
+      display: flex; flex-direction: column; gap: 14px;
+      margin-top: 60px; text-align: center;
+    }
+    .picker-btn {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border);
+      padding: 20px; border-radius: 16px;
+      font-size: 1.2rem; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    .picker-btn:active { transform: scale(0.98); background: var(--card-hover); }
+    .picker-btn.admin { border-color: var(--accent); color: var(--accent); margin-top: 12px; }
+
+    /* Hlavička */
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 12px 0 18px 0;
+    }
+    .icon-btn {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 10px;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+
+    /* Přepínač 14denního období */
+    .period-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--card); padding: 10px 12px; border-radius: 14px;
+      margin-bottom: 16px; border: 1px solid var(--border);
+    }
+    .period-nav button {
+      background: #334155; color: var(--text); border: none;
+      width: 34px; height: 34px; border-radius: 10px;
+      font-size: 1.1rem; font-weight: bold; cursor: pointer;
+    }
+    .period-label { font-weight: 600; font-size: 0.95rem; text-align: center; }
+
+    /* Seznam směn */
+    .day-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 14px;
+      margin-bottom: 10px; display: flex;
+      justify-content: space-between; align-items: center;
+      transition: 0.15s;
+    }
+    .day-card.status-nezaplaceno { border-color: var(--red); background: var(--red-bg); }
+    .day-card.status-odeslano { border-color: var(--orange); background: var(--orange-bg); }
+    .day-card.status-zaplaceno { border-color: var(--green); background: var(--green-bg); opacity: 0.9; }
+    .day-card.status-none { border-color: var(--border); opacity: 0.65; }
+
+    .day-info .date { font-weight: 700; font-size: 1rem; }
+    .day-info .shift { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      font-size: 0.72rem; font-weight: 700; margin-left: 6px;
+      background: #334155; color: var(--text);
+    }
+    .badge.R { background: #0284c7; }
+    .badge.N { background: #6d28d9; }
+
+    .toggles { display: flex; gap: 6px; }
+    .toggle-btn {
+      padding: 8px 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7); color: var(--muted);
+      font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .toggle-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .toggle-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Souhrn a QR */
+    .summary {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-top: 18px;
+      text-align: center;
+    }
+    .amount { font-size: 2rem; font-weight: 800; color: var(--accent); margin: 6px 0; }
+    .qr-wrap {
+      background: #fff; padding: 14px; border-radius: 14px;
+      display: inline-block; margin: 14px 0;
+    }
+    .btn-primary {
+      width: 100%; background: var(--accent); color: #0f172a;
+      border: none; padding: 14px; border-radius: 12px;
+      font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 8px;
+    }
+    .btn-success {
+      width: 100%; background: var(--green); color: #052e16;
+      border: none; padding: 12px; border-radius: 12px;
+      font-size: 0.95rem; font-weight: 700; cursor: pointer; margin-top: 8px;
+    }
+    .btn-secondary {
+      width: 100%; background: #334155; color: var(--text);
+      border: none; padding: 12px; border-radius: 12px;
+      font-size: 0.9rem; font-weight: 600; cursor: pointer; margin-top: 8px;
+    }
+
+    /* Admin karty */
+    .admin-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 12px;
+    }
+    .admin-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .input-group { text-align: left; margin-bottom: 12px; }
+    .input-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    .input-group input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #22c55e; color: #052e16; padding: 10px 18px;
+      border-radius: 999px; font-weight: 700; font-size: 0.9rem;
+      z-index: 100; box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- 1. ÚVODNÍ VÝBĚR -->
+  <div id="view-picker" class="picker">
+    <h1>Spolujízda – Směna A</h1>
+    <p class="subtitle">Vyber svoje jméno</p>
+    <button class="picker-btn" onclick="selectUser('Jana')">Jana</button>
+    <button class="picker-btn" onclick="selectUser('Lukáš')">Lukáš</button>
+    <button class="picker-btn admin" onclick="promptAdmin()">Admin (Radovan)</button>
+  </div>
+
+  <!-- 2. POHLED KOLEGY -->
+  <div id="view-user" class="hidden">
+    <div class="header">
+      <div>
+        <h1 id="user-title">Jana</h1>
+        <div class="subtitle">Směna A · 30 Kč jedna / 60 Kč obě</div>
+      </div>
+      <button class="icon-btn" onclick="logout()">Změnit</button>
+    </div>
+
+    <div class="period-nav">
+      <button onclick="shiftPeriod(-14)">‹</button>
+      <div class="period-label" id="period-label">–</div>
+      <button onclick="shiftPeriod(14)">›</button>
+    </div>
+
+    <div id="days-list"></div>
+
+    <div class="summary">
+      <div class="subtitle">Nezaplaceno v tomto období</div>
+      <div class="amount" id="total-amount">0 Kč</div>
+      <div class="subtitle" id="status-hint">Červená = nezaplaceno · Oranžová = odesláno · Zelená = potvrzeno</div>
+      <div id="qr-container" class="hidden">
+        <div class="qr-wrap"><div id="qrcode"></div></div>
+        <button class="btn-secondary" onclick="copyPayment()">Zkopírovat částku a zprávu</button>
+        <button class="btn-primary" onclick="markAsSent()">Označit jako odesláno</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ADMIN POHLED -->
+  <div id="view-admin" class="hidden">
+    <div class="header">
+      <div>
+        <h1>Admin přehled</h1>
+        <div class="subtitle">Potvrzování plateb & nastavení</div>
+      </div>
+      <button class="icon-btn" onclick="logout()">Zpět</button>
+    </div>
+
+    <div class="period-nav">
+      <button onclick="shiftPeriod(-14)">‹</button>
+      <div class="period-label" id="admin-period-label">–</div>
+      <button onclick="shiftPeriod(14)">›</button>
+    </div>
+
+    <div id="admin-list"></div>
+
+    <div class="admin-card">
+      <div class="input-group">
+        <label>Tvůj IBAN (pro QR kódy kolegů)</label>
+        <input type="text" id="setting-iban" placeholder="CZ0000000000000000000000">
+      </div>
+      <button class="btn-primary" onclick="saveSettings()">Uložit IBAN</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+  // === NASTAVENÍ SUPABASE ===
+  const SUPABASE_URL = 'https://ehpzygwmlzkxzwrdjhec.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_ENQtdVLTNFm3OgijSeJdZg_kFtwsP8D';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // === ZÁKLADNÍ KONFIGURACE ===
+  const COLLEAGUES = ['Jana', 'Lukáš'];
+  const ADMIN_PIN = '1337';
+  const PRICE_ONE_WAY = 30;
+  // Referenční datum: Pondělí 28. 12. 2026 = 1. den (Týden 1, Po–Út Ranní)
+  const CYCLE_START = new Date('2026-12-28T00:00:00');
+  const CYCLE_28 = [
+    'R','R','','','N','N','N',  // Týden 1 (dlouhý)
+    '','','R','R','','','',     // Týden 2 (krátký)
+    'N','N','','','R','R','R',  // Týden 3 (dlouhý)
+    '','','N','N','','',''      // Týden 4 (krátký)
+  ];
+  const DAY_NAMES = ['Ne','Po','Út','St','Čt','Pá','So'];
+
+  let currentUser = localStorage.getItem('spolujizda_user') || null;
+  let periodOffsetDays = 0;
+  let dbCache = {}; // klic: `${kolega}|${YYYY-MM-DD}`
+
+  // === START ===
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  function init() {
+    document.getElementById('setting-iban').value = localStorage.getItem('spolujizda_iban') || 'CZ0000000000000000000000';
+    if (currentUser === 'ADMIN') {
+      showAdmin();
+    } else if (COLLEAGUES.includes(currentUser)) {
+      showUser(currentUser);
+    } else {
+      showPicker();
+    }
+  }
+
+  function showPicker() {
+    document.getElementById('view-picker').classList.remove('hidden');
+    document.getElementById('view-user').classList.add('hidden');
+    document.getElementById('view-admin').classList.add('hidden');
+  }
+
+  function selectUser(name) {
+    currentUser = name;
+    localStorage.setItem('spolujizda_user', name);
+    showUser(name);
+  }
+
+  function promptAdmin() {
+    const pin = prompt('Zadej Admin PIN:');
+    if (pin === ADMIN_PIN) {
+      currentUser = 'ADMIN';
+      localStorage.setItem('spolujizda_user', 'ADMIN');
+      showAdmin();
+    } else if (pin !== null) {
+      alert('Špatný PIN');
+    }
+  }
+
+  function logout() {
+    currentUser = null;
+    localStorage.removeItem('spolujizda_user');
+    showPicker();
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 2200);
+  }
+
+  // === DATUM A SMĚNA A ===
+  function getMonday(d) {
+    const date = new Date(d);
+    const day = date.getDay();
+    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(date.setDate(diff));
+  }
+
+  function toISO(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getShift(d) {
+    const diffMs = new Date(d.getFullYear(), d.getMonth(), d.getDate()) - CYCLE_START;
+    const diffDays = Math.floor(diffMs / 86400000);
+    const idx = ((diffDays % 28) + 28) % 28;
+    return CYCLE_28[idx];
+  }
+
+  function getPeriodDays() {
+    const start = getMonday(new Date());
+    start.setDate(start.getDate() + periodOffsetDays);
+    const days = [];
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      days.push(d);
+    }
+    return days;
+  }
+
+  function shiftPeriod(delta) {
+    periodOffsetDays += delta;
+    if (currentUser === 'ADMIN') showAdmin();
+    else showUser(currentUser);
+  }
+
+  // === NAČTENÍ Z SUPABASE ===
+  async function loadPeriodData(days) {
+    const from = toISO(days[0]);
+    const to = toISO(days[days.length - 1]);
+    const { data, error } = await sb
+      .from('jizdy')
+      .select('*')
+      .gte('datum', from)
+      .lte('datum', to);
+    if (error) {
+      console.error(error);
+      toast('Chyba načtení DB');
+      return;
+    }
+    dbCache = {};
+    (data || []).forEach(row => {
+      dbCache[`${row.kolega}|${row.datum}`] = row;
+    });
+  }
+
+  function getRow(kolega, iso, shift) {
+    const existing = dbCache[`${kolega}|${iso}`];
+    if (existing) return existing;
+    // Výchozí stav: pokud je směna (R nebo N), obě jízdy jsou zapnuté!
+    return {
+      kolega,
+      datum: iso,
+      jizda_tam: !!shift,
+      jizda_zpet: !!shift,
+      stav: 'nezaplaceno'
+    };
+  }
+
+  // === ZOBRAZENÍ KOLEGY ===
+  async function showUser(name) {
+    document.getElementById('view-picker').classList.add('hidden');
+    document.getElementById('view-admin').classList.add('hidden');
+    document.getElementById('view-user').classList.remove('hidden');
+    document.getElementById('user-title').textContent = name;
+
+    const days = getPeriodDays();
+    document.getElementById('period-label').textContent =
+      `${days[0].getDate()}.${days[0].getMonth()+1}. – ${days[13].getDate()}.${days[13].getMonth()+1}.${days[13].getFullYear()}`;
+
+    await loadPeriodData(days);
+
+    const list = document.getElementById('days-list');
+    list.innerHTML = '';
+    let unpaidAmount = 0;
+
+    days.forEach(d => {
+      const iso = toISO(d);
+      const shift = getShift(d);
+      if (!shift) return; // Zobrazujeme jen pracovní směny A
+
+      const row = getRow(name, iso, shift);
+      const rides = (row.jizda_tam ? 1 : 0) + (row.jizda_zpet ? 1 : 0);
+      const locked = row.stav === 'zaplaceno';
+
+      if (rides > 0 && row.stav === 'nezaplaceno') {
+        unpaidAmount += rides * PRICE_ONE_WAY;
+      }
+
+      const statusClass = rides === 0 ? 'status-none' : `status-${row.stav}`;
+      const card = document.createElement('div');
+      card.className = `day-card ${statusClass}`;
+      card.innerHTML = `
+        <div class="day-info">
+          <div class="date">${DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.
+            <span class="badge ${shift}">${shift === 'R' ? 'Ranní' : 'Noční'}</span>
+          </div>
+          <div class="shift">${rides * PRICE_ONE_WAY} Kč · ${row.stav}</div>
+        </div>
+        <div class="toggles">
+          <button class="toggle-btn ${row.jizda_tam ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="toggleRide('${name}','${iso}','${shift}','tam')">Tam</button>
+          <button class="toggle-btn ${row.jizda_zpet ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="toggleRide('${name}','${iso}','${shift}','zpet')">Zpět</button>
+        </div>
+      `;
+      list.appendChild(card);
+    });
+
+    document.getElementById('total-amount').textContent = `${unpaidAmount} Kč`;
+    const qrCont = document.getElementById('qr-container');
+    if (unpaidAmount > 0) {
+      qrCont.classList.remove('hidden');
+      renderQR(name, unpaidAmount);
+    } else {
+      qrCont.classList.add('hidden');
+    }
+  }
+
+  async function toggleRide(name, iso, shift, dir) {
+    const row = getRow(name, iso, shift);
+    if (row.stav === 'zaplaceno') return;
+    if (dir === 'tam') row.jizda_tam = !row.jizda_tam;
+    if (dir === 'zpet') row.jizda_zpet = !row.jizda_zpet;
+
+    const { error } = await sb.from('jizdy').upsert({
+      kolega: name,
+      datum: iso,
+      jizda_tam: row.jizda_tam,
+      jizda_zpet: row.jizda_zpet,
+      stav: row.stav
+    }, { onConflict: 'kolega,datum' });
+
+    if (error) {
+      toast('Chyba ukládání');
+      return;
+    }
+    showUser(name);
+  }
+
+  function renderQR(name, amount) {
+    const iban = (localStorage.getItem('spolujizda_iban') || 'CZ0000000000000000000000').replace(/\s+/g, '');
+    const msg = `Spolujizda ${name}`;
+    const spayd = `SPD*1.0*ACC:${iban}*AM:${amount.toFixed(2)}*CC:CZK*MSG:${msg}`;
+    const box = document.getElementById('qrcode');
+    box.innerHTML = '';
+    new QRCode(box, { text: spayd, width: 190, height: 190 });
+    window.lastPaymentText = `${amount} Kč – zpráva: ${msg}`;
+  }
+
+  function copyPayment() {
+    navigator.clipboard.writeText(window.lastPaymentText || '');
+    toast('Zkopírováno!');
+  }
+
+  async function markAsSent() {
+    const days = getPeriodDays();
+    const upserts = [];
+    days.forEach(d => {
+      const iso = toISO(d);
+      const shift = getShift(d);
+      if (!shift) return;
+      const row = getRow(currentUser, iso, shift);
+      if ((row.jizda_tam || row.jizda_zpet) && row.stav === 'nezaplaceno') {
+        upserts.push({
+          kolega: currentUser,
+          datum: iso,
+          jizda_tam: row.jizda_tam,
+          jizda_zpet: row.jizda_zpet,
+          stav: 'odeslano'
+        });
+      }
+    });
+    if (!upserts.length) return;
+    const { error } = await sb.from('jizdy').upsert(upserts, { onConflict: 'kolega,datum' });
+    if (error) { toast('Chyba'); return; }
+    toast('Označeno jako odesláno!');
+    showUser(currentUser);
+  }
+
+  // === ADMIN POHLED ===
+  async function showAdmin() {
+    document.getElementById('view-picker').classList.add('hidden');
+    document.getElementById('view-user').classList.add('hidden');
+    document.getElementById('view-admin').classList.remove('hidden');
+
+    const days = getPeriodDays();
+    document.getElementById('admin-period-label').textContent =
+      `${days[0].getDate()}.${days[0].getMonth()+1}. – ${days[13].getDate()}.${days[13].getMonth()+1}.${days[13].getFullYear()}`;
+
+    await loadPeriodData(days);
+
+    const list = document.getElementById('admin-list');
+    list.innerHTML = '';
+
+    COLLEAGUES.forEach(name => {
+      let unpaid = 0, sent = 0, paid = 0;
+      days.forEach(d => {
+        const shift = getShift(d);
+        if (!shift) return;
+        const row = getRow(name, toISO(d), shift);
+        const sum = ((row.jizda_tam ? 1 : 0) + (row.jizda_zpet ? 1 : 0)) * PRICE_ONE_WAY;
+        if (row.stav === 'nezaplaceno') unpaid += sum;
+        if (row.stav === 'odeslano') sent += sum;
+        if (row.stav === 'zaplaceno') paid += sum;
+      });
+
+      const card = document.createElement('div');
+      card.className = 'admin-card';
+      card.innerHTML = `
+        <div class="admin-row"><strong>${name}</strong></div>
+        <div class="admin-row"><span style="color:var(--red)">Nezaplaceno:</span><strong>${unpaid} Kč</strong></div>
+        <div class="admin-row"><span style="color:var(--orange)">Odesláno (ke kontrole):</span><strong>${sent} Kč</strong></div>
+        <div class="admin-row"><span style="color:var(--green)">Potvrzeno:</span><strong>${paid} Kč</strong></div>
+        ${(unpaid + sent) > 0 ? `<button class="btn-success" onclick="confirmAll('${name}')">Potvrdit vše jako zaplaceno (${unpaid + sent} Kč)</button>` : ''}
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  async function confirmAll(name) {
+    const days = getPeriodDays();
+    const upserts = [];
+    days.forEach(d => {
+      const iso = toISO(d);
+      const shift = getShift(d);
+      if (!shift) return;
+      const row = getRow(name, iso, shift);
+      if ((row.jizda_tam || row.jizda_zpet) && row.stav !== 'zaplaceno') {
+        upserts.push({
+          kolega: name,
+          datum: iso,
+          jizda_tam: row.jizda_tam,
+          jizda_zpet: row.jizda_zpet,
+          stav: 'zaplaceno'
+        });
+      }
+    });
+    if (!upserts.length) return;
+    const { error } = await sb.from('jizdy').upsert(upserts, { onConflict: 'kolega,datum' });
+    if (error) { toast('Chyba'); return; }
+    toast(`${name}: platba potvrzena!`);
+    showAdmin();
+  }
+
+  function saveSettings() {
+    const iban = document.getElementById('setting-iban').value.trim();
+    localStorage.setItem('spolujizda_iban', iban);
+    toast('IBAN uložen');
+  }
+
+  init();
+</script>
+</body>
+</html>
