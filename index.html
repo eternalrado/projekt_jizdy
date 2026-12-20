@@ -1,591 +1,691 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="cs" class="antialiased">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-title" content="Spolujízda A">
   <link rel="manifest" href="manifest.json">
   <title>Spolujízda – Směna A</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-hover: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --red: #ef4444;
-      --red-bg: rgba(239, 68, 68, 0.16);
-      --orange: #f59e0b;
-      --orange-bg: rgba(245, 158, 11, 0.16);
-      --green: #22c55e;
-      --green-bg: rgba(34, 197, 94, 0.16);
-      --border: #334155;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      padding: env(safe-area-inset-top, 16px) 16px 40px 16px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
     }
-    .container { max-width: 500px; margin: 0 auto; }
-    h1 { font-size: 1.5rem; font-weight: 700; }
-    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
-
-    /* Úvodní výběr osoby */
-    .picker {
-      display: flex; flex-direction: column; gap: 14px;
-      margin-top: 60px; text-align: center;
-    }
-    .picker-btn {
-      background: var(--card); color: var(--text);
-      border: 1px solid var(--border);
-      padding: 20px; border-radius: 16px;
-      font-size: 1.2rem; font-weight: 600;
-      cursor: pointer; transition: 0.15s;
-    }
-    .picker-btn:active { transform: scale(0.98); background: var(--card-hover); }
-    .picker-btn.admin { border-color: var(--accent); color: var(--accent); margin-top: 12px; }
-
-    /* Hlavička */
-    .header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin: 12px 0 18px 0;
-    }
-    .icon-btn {
-      background: var(--card); color: var(--text);
-      border: 1px solid var(--border);
-      padding: 8px 12px; border-radius: 10px;
-      font-size: 0.85rem; font-weight: 600; cursor: pointer;
-    }
-
-    /* Přepínač 14denního období */
-    .period-nav {
-      display: flex; justify-content: space-between; align-items: center;
-      background: var(--card); padding: 10px 12px; border-radius: 14px;
-      margin-bottom: 16px; border: 1px solid var(--border);
-    }
-    .period-nav button {
-      background: #334155; color: var(--text); border: none;
-      width: 34px; height: 34px; border-radius: 10px;
-      font-size: 1.1rem; font-weight: bold; cursor: pointer;
-    }
-    .period-label { font-weight: 600; font-size: 0.95rem; text-align: center; }
-
-    /* Seznam směn */
-    .day-card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 12px 14px;
-      margin-bottom: 10px; display: flex;
-      justify-content: space-between; align-items: center;
-      gap: 10px; transition: 0.15s;
-    }
-    .day-card.status-nezaplaceno { border-color: var(--red); background: var(--red-bg); }
-    .day-card.status-odeslano { border-color: var(--orange); background: var(--orange-bg); }
-    .day-card.status-zaplaceno { border-color: var(--green); background: var(--green-bg); opacity: 0.92; }
-    .day-card.status-none { border-color: var(--border); opacity: 0.72; }
-
-    .day-info .date { font-weight: 700; font-size: 0.98rem; }
-    .day-info .shift { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-    .badge {
-      display: inline-block; padding: 2px 7px; border-radius: 6px;
-      font-size: 0.72rem; font-weight: 700; margin-left: 6px;
-      background: #334155; color: var(--text);
-    }
-    .badge.R { background: #0284c7; }
-    .badge.N { background: #6d28d9; }
-    .badge.OFF { background: #475569; color: #cbd5e1; }
-
-    .toggles { display: flex; gap: 5px; flex-shrink: 0; }
-    .toggle-btn {
-      padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.75); color: var(--muted);
-      font-size: 0.78rem; font-weight: 600; cursor: pointer;
-    }
-    .toggle-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
-    .toggle-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    /* Souhrn a QR */
-    .summary {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 16px; padding: 18px; margin-top: 18px;
-      text-align: center;
-    }
-    .amount { font-size: 2rem; font-weight: 800; color: var(--accent); margin: 6px 0; }
-    .qr-wrap {
-      background: #fff; padding: 14px; border-radius: 14px;
-      display: inline-block; margin: 14px 0;
-    }
-    .btn-primary {
-      width: 100%; background: var(--accent); color: #0f172a;
-      border: none; padding: 14px; border-radius: 12px;
-      font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 8px;
-    }
-    .btn-success {
-      width: 100%; background: var(--green); color: #052e16;
-      border: none; padding: 12px; border-radius: 12px;
-      font-size: 0.95rem; font-weight: 700; cursor: pointer; margin-top: 8px;
-    }
-    .btn-secondary {
-      width: 100%; background: #334155; color: var(--text);
-      border: none; padding: 12px; border-radius: 12px;
-      font-size: 0.9rem; font-weight: 600; cursor: pointer; margin-top: 8px;
-    }
-
-    /* Admin karty */
-    .admin-card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 16px; margin-bottom: 12px;
-    }
-    .admin-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .input-group { text-align: left; margin-bottom: 12px; }
-    .input-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
-    .input-group input {
-      width: 100%; padding: 10px 12px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--text);
-      font-size: 0.95rem;
-    }
-
-    .hidden { display: none !important; }
-    .toast {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      background: #22c55e; color: #052e16; padding: 10px 18px;
-      border-radius: 999px; font-weight: 700; font-size: 0.9rem;
-      z-index: 100; box-shadow: 0 8px 20px rgba(0,0,0,0.4);
-    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body>
-<div class="container">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
 
-  <!-- 1. ÚVODNÍ VÝBĚR -->
-  <div id="view-picker" class="picker">
-    <h1>Spolujízda – Směna A</h1>
-    <p class="subtitle">Vyber svoje jméno</p>
-    <button class="picker-btn" onclick="selectUser('Jana')">Jana</button>
-    <button class="picker-btn" onclick="selectUser('Lukáš')">Lukáš</button>
-    <button class="picker-btn admin" onclick="promptAdmin()">Admin (Radovan)</button>
-  </div>
+  <!-- Horní lišta -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight tracking-tight">Spolujízda</h1>
+          <p id="syncStatusText" class="text-xs text-slate-500 dark:text-slate-400 font-medium">Směna A · 12h cyklus</p>
+        </div>
+      </div>
 
-  <!-- 2. POHLED KOLEGY -->
-  <div id="view-user" class="hidden">
-    <div class="header">
+      <button id="openSettingsBtn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95" aria-label="Nastavení">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Výběr kolegy -->
+    <div class="max-w-lg mx-auto px-4 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar" id="passengerTabs"></div>
+  </header>
+
+  <!-- Hlavní obsah -->
+  <main class="max-w-lg mx-auto px-4 pt-4 pb-36 space-y-4">
+
+    <!-- Přepínač 14denního období -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 shadow-sm border border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2">
+      <button id="prevPeriodBtn" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95" aria-label="Předchozích 14 dní">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/>
+        </svg>
+      </button>
+      <div class="text-center flex-1">
+        <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">14denní období</div>
+        <div id="periodLabel" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">--</div>
+      </div>
+      <button id="nextPeriodBtn" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95" aria-label="Dalších 14 dní">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
+        </svg>
+      </button>
+    </section>
+
+    <!-- Legenda stavů -->
+    <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Nezaplaceno</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Odesláno</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Zaplaceno</span>
+    </div>
+
+    <!-- Rychlé akce -->
+    <div class="flex gap-2">
+      <button id="fillAllShiftsBtn" class="flex-1 py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-xs font-semibold border border-blue-200/70 dark:border-blue-800/70 transition active:scale-[0.98] flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+        </svg>
+        Zakliknout mé směny (obě)
+      </button>
+      <button id="clearPeriodBtn" class="py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition active:scale-[0.98]">
+        Vymazat
+      </button>
+    </div>
+
+    <!-- Seznam 14 dní -->
+    <section id="daysContainer" class="space-y-2.5"></section>
+  </main>
+
+  <!-- Spodní fixní souhrn -->
+  <div class="fixed bottom-0 inset-x-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800/80 pb-[env(safe-area-inset-bottom)]">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div>
-        <h1 id="user-title">Jana</h1>
-        <div class="subtitle">Směna A · 30 Kč jedna / 60 Kč obě</div>
+        <div class="text-xs text-slate-500 dark:text-slate-400 font-medium" id="summaryBreakdown">0× obě · 0× 1 cesta</div>
+        <div class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-none mt-1">
+          <span id="totalAmount">0</span> <span class="text-base font-bold text-slate-500 dark:text-slate-400">Kč</span>
+        </div>
       </div>
-      <button class="icon-btn" onclick="logout()">Změnit</button>
+      <button id="showQrBtn" class="py-3 px-5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm shadow-lg shadow-blue-600/25 active:scale-95 transition flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+        </svg>
+        QR platba
+      </button>
     </div>
+  </div>
 
-    <div class="period-nav">
-      <button onclick="shiftPeriod(-14)">‹</button>
-      <div class="period-label" id="period-label">–</div>
-      <button onclick="shiftPeriod(14)">›</button>
-    </div>
+  <!-- Modal: QR kód platby -->
+  <div id="qrModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold">QR platba</h2>
+          <p id="qrSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">--</p>
+        </div>
+        <button id="closeQrModalBtn" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
 
-    <div id="days-list"></div>
+      <div class="bg-white rounded-2xl p-5 flex flex-col items-center justify-center border border-slate-200 shadow-inner">
+        <div id="qrCodeContainer" class="flex items-center justify-center"></div>
+        <div class="mt-4 text-center">
+          <div class="text-2xl font-extrabold text-slate-900" id="qrAmountText">0 Kč</div>
+          <div class="text-xs text-slate-500 mt-1" id="qrMsgText">Zpráva: --</div>
+        </div>
+      </div>
 
-    <div class="summary">
-      <div class="subtitle">Nezaplaceno v tomto období</div>
-      <div class="amount" id="total-amount">0 Kč</div>
-      <div class="subtitle" id="status-hint">Červená = nezaplaceno · Oranžová = odesláno · Zelená = potvrzeno</div>
-      <div id="qr-container" class="hidden">
-        <div class="qr-wrap"><div id="qrcode"></div></div>
-        <button class="btn-secondary" onclick="copyPayment()">Zkopírovat částku a zprávu</button>
-        <button class="btn-primary" onclick="markAsSent()">Označit jako odesláno</button>
+      <div id="qrWarning" class="hidden rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-200">
+        V nastavení zatím není vyplněný platný IBAN. Používá se ukázkový účet.
+      </div>
+
+      <div class="space-y-2 text-xs bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl">
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-500 dark:text-slate-400">IBAN příjemce</span>
+          <span id="qrIbanDisplay" class="font-mono font-semibold text-slate-800 dark:text-slate-200 break-all text-right">--</span>
+        </div>
+      </div>
+
+      <button id="markSentBtn" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm active:scale-95 transition">
+        Označit jako odesláno
+      </button>
+
+      <div class="flex gap-2">
+        <button id="copySpaydBtn" class="flex-1 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm active:scale-95 transition">
+          Kopírovat IBAN
+        </button>
+        <button id="closeQrModalBtn2" class="py-3 px-5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-sm">
+          Zavřít
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- 3. ADMIN POHLED -->
-  <div id="view-admin" class="hidden">
-    <div class="header">
-      <div>
-        <h1>Admin přehled</h1>
-        <div class="subtitle">Potvrzování plateb & nastavení</div>
+  <!-- Modal: Nastavení + Admin -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">Nastavení</h2>
+        <button id="closeSettingsBtn" class="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
       </div>
-      <button class="icon-btn" onclick="logout()">Zpět</button>
-    </div>
 
-    <div class="period-nav">
-      <button onclick="shiftPeriod(-14)">‹</button>
-      <div class="period-label" id="admin-period-label">–</div>
-      <button onclick="shiftPeriod(14)">›</button>
-    </div>
-
-    <div id="admin-list"></div>
-
-    <div class="admin-card">
-      <div class="input-group">
-        <label>Tvůj IBAN (pro QR kódy kolegů)</label>
-        <input type="text" id="setting-iban" placeholder="CZ0000000000000000000000">
+      <!-- Admin sekce -->
+      <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-3 border border-slate-200/70 dark:border-slate-700/70">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Admin (PIN 1337)</span>
+          <button id="adminUnlockBtn" class="text-xs font-semibold px-3 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900">
+            Odemknout
+          </button>
+        </div>
+        <div id="adminPanel" class="hidden space-y-2.5">
+          <button id="departedBtn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">
+            Vyrazil jsem (označit odjezd)
+          </button>
+          <div id="adminSummaryList" class="space-y-2"></div>
+        </div>
       </div>
-      <button class="btn-primary" onclick="saveSettings()">Uložit IBAN</button>
+
+      <div class="space-y-4">
+        <div>
+          <label for="ibanInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Tvůj IBAN (číslo účtu)</label>
+          <input id="ibanInput" type="text" placeholder="CZ6508000000192000145399" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-sm">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="priceOneWayInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">1 cesta (Kč)</label>
+            <input id="priceOneWayInput" type="number" min="0" step="5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
+          </div>
+          <div>
+            <label for="priceRoundTripInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Obě (Kč)</label>
+            <input id="priceRoundTripInput" type="number" min="0" step="5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold">
+          </div>
+        </div>
+
+        <div>
+          <label for="passengersInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Kolegové (oddělení čárkou)</label>
+          <input id="passengersInput" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+        </div>
+      </div>
+
+      <button id="saveSettingsBtn" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm active:scale-95 transition">
+        Uložit nastavení
+      </button>
     </div>
   </div>
 
-</div>
+  <!-- Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg">
+    Zkopírováno
+  </div>
 
-<div id="toast" class="toast hidden"></div>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'spolujizda_smena_a_v2';
+      const ADMIN_PIN = '1337';
 
-<script>
-  // === NASTAVENÍ SUPABASE ===
-  const SUPABASE_URL = 'https://ehpzygwmlzkxzwrdjhec.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_ENQtdVLTNFm3OgijSeJdZg_kFtwsP8D';
-  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const SUPABASE_URL = 'https://ehpzygwmlzkxzwrdjhec.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_ENQtdVLTNFm3OgijSeJdZg_kFtwsP8D';
+      const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
-  // === ZÁKLADNÍ KONFIGURACE ===
-  const COLLEAGUES = ['Jana', 'Lukáš'];
-  const ADMIN_PIN = '1337';
-  const PRICE_ONE_WAY = 30;
-  // Referenční datum: Pondělí 28. 12. 2026 = 1. den (Týden 1, Po–Út Ranní)
-  const CYCLE_START = new Date('2026-12-28T00:00:00');
-  const CYCLE_28 = [
-    'R','R','','','N','N','N',  // Týden 1 (dlouhý)
-    '','','R','R','','','',     // Týden 2 (krátký)
-    'N','N','','','R','R','R',  // Týden 3 (dlouhý)
-    '','','N','N','','',''      // Týden 4 (krátký)
-  ];
-  const DAY_NAMES = ['Ne','Po','Út','St','Čt','Pá','So'];
+      // 28denní cyklus Směny A: Pondělí 28.12.2026 = index 0 (Týden 1: Po-Út R, St-Čt -, Pá-Ne N)
+      const CYCLE_START_UTC = Date.UTC(2026, 11, 28);
+      const SHIFT_PATTERN_28 = [
+        'R', 'R', '-', '-', 'N', 'N', 'N',
+        '-', '-', 'R', 'R', '-', '-', '-',
+        'N', 'N', '-', '-', 'R', 'R', 'R',
+        '-', '-', 'N', 'N', '-', '-', '-'
+      ];
+      const DAY_NAMES = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 
-  let currentUser = localStorage.getItem('spolujizda_user') || null;
-  let periodOffsetDays = 0;
-  let dbCache = {}; // klic: `${kolega}|${YYYY-MM-DD}`
+      const defaultState = {
+        iban: '',
+        priceOneWay: 30,
+        priceRoundTrip: 60,
+        passengers: ['Jana', 'Lukáš'],
+        activePassenger: 'Jana',
+        records: {} // records[passenger][YYYY-MM-DD] = { trips: 0|1|2, status: 'unpaid'|'sent'|'paid' }
+      };
 
-  // === START ===
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
+      let state = loadState();
+      let currentPeriodStart = getMonday(new Date());
+      let adminUnlocked = false;
 
-  function init() {
-    document.getElementById('setting-iban').value = localStorage.getItem('spolujizda_iban') || 'CZ0000000000000000000000';
-    if (currentUser === 'ADMIN') {
-      showAdmin();
-    } else if (COLLEAGUES.includes(currentUser)) {
-      showUser(currentUser);
-    } else {
-      showPicker();
-    }
-  }
-
-  function showPicker() {
-    document.getElementById('view-picker').classList.remove('hidden');
-    document.getElementById('view-user').classList.add('hidden');
-    document.getElementById('view-admin').classList.add('hidden');
-  }
-
-  function selectUser(name) {
-    currentUser = name;
-    localStorage.setItem('spolujizda_user', name);
-    showUser(name);
-  }
-
-  function promptAdmin() {
-    const pin = prompt('Zadej Admin PIN:');
-    if (pin === ADMIN_PIN) {
-      currentUser = 'ADMIN';
-      localStorage.setItem('spolujizda_user', 'ADMIN');
-      showAdmin();
-    } else if (pin !== null) {
-      alert('Špatný PIN');
-    }
-  }
-
-  function logout() {
-    currentUser = null;
-    localStorage.removeItem('spolujizda_user');
-    showPicker();
-  }
-
-  function toast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.classList.remove('hidden');
-    setTimeout(() => el.classList.add('hidden'), 2200);
-  }
-
-  // === DATUM A SMĚNA A ===
-  function getMonday(d) {
-    const date = new Date(d);
-    const day = date.getDay();
-    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-    return new Date(date.setDate(diff));
-  }
-
-  function toISO(d) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
-  function getShift(d) {
-    const diffMs = new Date(d.getFullYear(), d.getMonth(), d.getDate()) - CYCLE_START;
-    const diffDays = Math.floor(diffMs / 86400000);
-    const idx = ((diffDays % 28) + 28) % 28;
-    return CYCLE_28[idx];
-  }
-
-  function getPeriodDays() {
-    const start = getMonday(new Date());
-    start.setDate(start.getDate() + periodOffsetDays);
-    const days = [];
-    for (let i = 0; i < 14; i++) {
-      const d = new Date(start);
-      d.setDate(start.getDate() + i);
-      days.push(d);
-    }
-    return days;
-  }
-
-  function shiftPeriod(delta) {
-    periodOffsetDays += delta;
-    if (currentUser === 'ADMIN') showAdmin();
-    else showUser(currentUser);
-  }
-
-  // === NAČTENÍ Z SUPABASE ===
-  async function loadPeriodData(days) {
-    const from = toISO(days[0]);
-    const to = toISO(days[days.length - 1]);
-    const { data, error } = await sb
-      .from('jizdy')
-      .select('*')
-      .gte('datum', from)
-      .lte('datum', to);
-    if (error) {
-      console.error(error);
-      toast('Chyba načtení DB');
-      return;
-    }
-    dbCache = {};
-    (data || []).forEach(row => {
-      dbCache[`${row.kolega}|${row.datum}`] = row;
-    });
-  }
-
-  function getRow(kolega, iso, shift) {
-    const existing = dbCache[`${kolega}|${iso}`];
-    if (existing) return existing;
-    // Výchozí stav: pracovní dny mají předkliknuté obě jízdy, volné dny nic
-    return {
-      kolega,
-      datum: iso,
-      jizda_tam: !!shift,
-      jizda_zpet: !!shift,
-      stav: 'nezaplaceno'
-    };
-  }
-
-  // === ZOBRAZENÍ KOLEGY ===
-  async function showUser(name) {
-    document.getElementById('view-picker').classList.add('hidden');
-    document.getElementById('view-admin').classList.add('hidden');
-    document.getElementById('view-user').classList.remove('hidden');
-    document.getElementById('user-title').textContent = name;
-
-    const days = getPeriodDays();
-    document.getElementById('period-label').textContent =
-      `${days[0].getDate()}.${days[0].getMonth()+1}. – ${days[13].getDate()}.${days[13].getMonth()+1}.${days[13].getFullYear()}`;
-
-    await loadPeriodData(days);
-
-    const list = document.getElementById('days-list');
-    list.innerHTML = '';
-    let unpaidAmount = 0;
-
-    days.forEach(d => {
-      const iso = toISO(d);
-      const shift = getShift(d);
-      const row = getRow(name, iso, shift);
-      const bothActive = row.jizda_tam && row.jizda_zpet;
-      const rides = (row.jizda_tam ? 1 : 0) + (row.jizda_zpet ? 1 : 0);
-      const locked = row.stav === 'zaplaceno';
-
-      if (rides > 0 && row.stav === 'nezaplaceno') {
-        unpaidAmount += rides * PRICE_ONE_WAY;
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const parsed = JSON.parse(raw);
+          return {
+            ...defaultState,
+            ...parsed,
+            passengers: Array.isArray(parsed.passengers) && parsed.passengers.length ? parsed.passengers : [...defaultState.passengers],
+            records: parsed.records || {}
+          };
+        } catch (e) {
+          return structuredClone(defaultState);
+        }
       }
 
-      const statusClass = rides === 0 ? 'status-none' : `status-${row.stav}`;
-      const badgeClass = shift === 'R' ? 'R' : shift === 'N' ? 'N' : 'OFF';
-      const badgeText = shift === 'R' ? 'Ranní' : shift === 'N' ? 'Noční' : 'Volno';
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
 
-      const card = document.createElement('div');
-      card.className = `day-card ${statusClass}`;
-      card.innerHTML = `
-        <div class="day-info">
-          <div class="date">${DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.
-            <span class="badge ${badgeClass}">${badgeText}</span>
-          </div>
-          <div class="shift">${rides * PRICE_ONE_WAY} Kč · ${rides === 0 ? 'nejede' : row.stav}</div>
-        </div>
-        <div class="toggles">
-          <button class="toggle-btn ${bothActive ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="setRideMode('${name}','${iso}','${shift}','both')">Obě</button>
-          <button class="toggle-btn ${row.jizda_tam && !bothActive ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="setRideMode('${name}','${iso}','${shift}','tam')">Tam</button>
-          <button class="toggle-btn ${row.jizda_zpet && !bothActive ? 'active' : ''}" ${locked ? 'disabled' : ''} onclick="setRideMode('${name}','${iso}','${shift}','zpet')">Zpět</button>
-        </div>
-      `;
-      list.appendChild(card);
-    });
+      function getMonday(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+        return new Date(d.getFullYear(), d.getMonth(), diff);
+      }
 
-    document.getElementById('total-amount').textContent = `${unpaidAmount} Kč`;
-    const qrCont = document.getElementById('qr-container');
-    if (unpaidAmount > 0) {
-      qrCont.classList.remove('hidden');
-      renderQR(name, unpaidAmount);
-    } else {
-      qrCont.classList.add('hidden');
-    }
-  }
+      function addDays(date, days) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+      }
 
-  async function setRideMode(name, iso, shift, mode) {
-    const row = getRow(name, iso, shift);
-    if (row.stav === 'zaplaceno') return;
+      function toIsoDate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
 
-    const bothActive = row.jizda_tam && row.jizda_zpet;
-    if (mode === 'both') {
-      row.jizda_tam = !bothActive;
-      row.jizda_zpet = !bothActive;
-    } else if (mode === 'tam') {
-      const onlyTam = row.jizda_tam && !row.jizda_zpet;
-      row.jizda_tam = !onlyTam;
-      row.jizda_zpet = false;
-    } else if (mode === 'zpet') {
-      const onlyZpet = !row.jizda_tam && row.jizda_zpet;
-      row.jizda_tam = false;
-      row.jizda_zpet = !onlyZpet;
-    }
+      function formatShortDate(date) {
+        return `${date.getDate()}.${date.getMonth() + 1}.`;
+      }
 
-    const { error } = await sb.from('jizdy').upsert({
-      kolega: name,
-      datum: iso,
-      jizda_tam: row.jizda_tam,
-      jizda_zpet: row.jizda_zpet,
-      stav: row.stav
-    }, { onConflict: 'kolega,datum' });
+      function getShiftForDate(date) {
+        const targetUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+        const diffDays = Math.round((targetUtc - CYCLE_START_UTC) / 86400000);
+        const index = ((diffDays % 28) + 28) % 28;
+        return SHIFT_PATTERN_28[index];
+      }
 
-    if (error) {
-      toast('Chyba ukládání');
-      return;
-    }
-    showUser(name);
-  }
+      function getRecord(passenger, isoDate, shift) {
+        const raw = state.records[passenger] && state.records[passenger][isoDate];
+        if (raw && typeof raw === 'object') return raw;
+        if (typeof raw === 'number') return { trips: raw, status: 'unpaid' };
+        // Předkliknuté „Obě“ u pracovních směn, volné dny 0
+        return { trips: shift !== '-' ? 2 : 0, status: 'unpaid' };
+      }
 
-  function renderQR(name, amount) {
-    const iban = (localStorage.getItem('spolujizda_iban') || 'CZ0000000000000000000000').replace(/\s+/g, '');
-    const msg = `Spolujizda ${name}`;
-    const spayd = `SPD*1.0*ACC:${iban}*AM:${amount.toFixed(2)}*CC:CZK*MSG:${msg}`;
-    const box = document.getElementById('qrcode');
-    box.innerHTML = '';
-    new QRCode(box, { text: spayd, width: 190, height: 190 });
-    window.lastPaymentText = `${amount} Kč – zpráva: ${msg}`;
-  }
+      async function setRecord(passenger, isoDate, trips, status) {
+        if (!state.records[passenger]) state.records[passenger] = {};
+        const prev = state.records[passenger][isoDate];
+        const nextStatus = status || (prev && prev.status) || 'unpaid';
+        state.records[passenger][isoDate] = { trips, status: nextStatus };
+        saveState();
 
-  function copyPayment() {
-    navigator.clipboard.writeText(window.lastPaymentText || '');
-    toast('Zkopírováno!');
-  }
+        if (sb) {
+          const dbStatus = nextStatus === 'paid' ? 'zaplaceno' : nextStatus === 'sent' ? 'odeslano' : 'nezaplaceno';
+          const { error } = await sb.from('jizdy').upsert({
+            kolega: passenger,
+            datum: isoDate,
+            jizda_tam: trips >= 1,
+            jizda_zpet: trips === 2,
+            stav: dbStatus
+          }, { onConflict: 'kolega,datum' });
+          document.getElementById('syncStatusText').textContent = error ? 'Směna A · lokální režim' : 'Směna A · Supabase OK';
+        }
+      }
 
-  async function markAsSent() {
-    const days = getPeriodDays();
-    const upserts = [];
-    days.forEach(d => {
-      const iso = toISO(d);
-      const shift = getShift(d);
-      const row = getRow(currentUser, iso, shift);
-      if ((row.jizda_tam || row.jizda_zpet) && row.stav === 'nezaplaceno') {
-        upserts.push({
-          kolega: currentUser,
-          datum: iso,
-          jizda_tam: row.jizda_tam,
-          jizda_zpet: row.jizda_zpet,
-          stav: 'odeslano'
+      async function syncFromSupabase() {
+        if (!sb) return;
+        const from = toIsoDate(currentPeriodStart);
+        const to = toIsoDate(addDays(currentPeriodStart, 13));
+        const { data, error } = await sb.from('jizdy').select('*').gte('datum', from).lte('datum', to);
+        if (error) {
+          document.getElementById('syncStatusText').textContent = 'Směna A · lokální režim';
+          return;
+        }
+        document.getElementById('syncStatusText').textContent = 'Směna A · Supabase OK';
+        (data || []).forEach(row => {
+          if (!state.records[row.kolega]) state.records[row.kolega] = {};
+          const trips = (row.jizda_tam ? 1 : 0) + (row.jizda_zpet ? 1 : 0);
+          const status = row.stav === 'zaplaceno' ? 'paid' : row.stav === 'odeslano' ? 'sent' : 'unpaid';
+          state.records[row.kolega][row.datum] = { trips, status };
+        });
+        saveState();
+        renderSchedule();
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.remove('opacity-0');
+        setTimeout(() => toast.classList.add('opacity-0'), 2000);
+      }
+
+      function renderPassengers() {
+        const container = document.getElementById('passengerTabs');
+        container.innerHTML = '';
+        if (!state.passengers.includes(state.activePassenger)) {
+          state.activePassenger = state.passengers[0] || 'Kolega';
+        }
+        state.passengers.forEach(name => {
+          const isActive = name === state.activePassenger;
+          const btn = document.createElement('button');
+          btn.textContent = name;
+          btn.className = isActive
+            ? 'shrink-0 px-4 py-1.5 rounded-full text-sm font-semibold bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm transition'
+            : 'shrink-0 px-4 py-1.5 rounded-full text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 transition';
+          btn.addEventListener('click', () => {
+            state.activePassenger = name;
+            saveState();
+            renderPassengers();
+            renderSchedule();
+          });
+          container.appendChild(btn);
         });
       }
-    });
-    if (!upserts.length) return;
-    const { error } = await sb.from('jizdy').upsert(upserts, { onConflict: 'kolega,datum' });
-    if (error) { toast('Chyba'); return; }
-    toast('Označeno jako odesláno!');
-    showUser(currentUser);
-  }
 
-  // === ADMIN POHLED ===
-  async function showAdmin() {
-    document.getElementById('view-picker').classList.add('hidden');
-    document.getElementById('view-user').classList.add('hidden');
-    document.getElementById('view-admin').classList.remove('hidden');
+      function renderSchedule() {
+        const end = addDays(currentPeriodStart, 13);
+        document.getElementById('periodLabel').textContent = `${formatShortDate(currentPeriodStart)} – ${formatShortDate(end)} ${end.getFullYear()}`;
 
-    const days = getPeriodDays();
-    document.getElementById('admin-period-label').textContent =
-      `${days[0].getDate()}.${days[0].getMonth()+1}. – ${days[13].getDate()}.${days[13].getMonth()+1}.${days[13].getFullYear()}`;
+        const container = document.getElementById('daysContainer');
+        container.innerHTML = '';
 
-    await loadPeriodData(days);
+        const todayIso = toIsoDate(new Date());
+        let roundTrips = 0;
+        let oneWays = 0;
+        let unpaidTotal = 0;
 
-    const list = document.getElementById('admin-list');
-    list.innerHTML = '';
+        for (let i = 0; i < 14; i++) {
+          if (i === 7) {
+            const divider = document.createElement('div');
+            divider.className = 'flex items-center gap-3 py-1';
+            divider.innerHTML = `
+              <div class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. týden</span>
+              <div class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></div>
+            `;
+            container.appendChild(divider);
+          }
 
-    COLLEAGUES.forEach(name => {
-      let unpaid = 0, sent = 0, paid = 0;
-      days.forEach(d => {
-        const shift = getShift(d);
-        const row = getRow(name, toISO(d), shift);
-        const sum = ((row.jizda_tam ? 1 : 0) + (row.jizda_zpet ? 1 : 0)) * PRICE_ONE_WAY;
-        if (row.stav === 'nezaplaceno') unpaid += sum;
-        if (row.stav === 'odeslano') sent += sum;
-        if (row.stav === 'zaplaceno') paid += sum;
+          const date = addDays(currentPeriodStart, i);
+          const iso = toIsoDate(date);
+          const dayName = DAY_NAMES[date.getDay()];
+          const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+          const isToday = iso === todayIso;
+          const shift = getShiftForDate(date);
+          const rec = getRecord(state.activePassenger, iso, shift);
+          const val = rec.trips;
+          const locked = rec.status === 'paid';
+
+          if (val === 2) roundTrips++;
+          if (val === 1) oneWays++;
+          if (val > 0 && rec.status === 'unpaid') {
+            unpaidTotal += val === 2 ? state.priceRoundTrip : state.priceOneWay;
+          }
+
+          let shiftBadge = shift === 'R'
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">R · Ranní</span>`
+            : shift === 'N'
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300">N · Noční</span>`
+            : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Volno</span>`;
+
+          const statusBorder = val === 0
+            ? 'border-slate-200/70 dark:border-slate-800/70'
+            : rec.status === 'paid'
+            ? 'border-emerald-500/80 bg-emerald-50/40 dark:bg-emerald-950/20'
+            : rec.status === 'sent'
+            ? 'border-amber-500/80 bg-amber-50/40 dark:bg-amber-950/20'
+            : 'border-rose-500/70 bg-rose-50/30 dark:bg-rose-950/15';
+
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 border transition ${statusBorder} ${isToday ? 'ring-2 ring-blue-500/60' : ''}`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold ${isWeekend ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'} capitalize w-6">${dayName}</span>
+                <span class="text-sm font-semibold text-slate-700 dark:text-slate-300">${formatShortDate(date)}</span>
+                ${isToday ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300">Dnes</span>' : ''}
+              </div>
+              ${shiftBadge}
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl">
+              <button data-iso="${iso}" data-val="0" ${locked ? 'disabled' : ''} class="trip-btn py-2 px-1 rounded-lg text-xs font-semibold transition ${val === 0 ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'} ${locked ? 'opacity-50' : ''}">Nejel</button>
+              <button data-iso="${iso}" data-val="1" ${locked ? 'disabled' : ''} class="trip-btn py-2 px-1 rounded-lg text-xs font-semibold transition ${val === 1 ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'} ${locked ? 'opacity-50' : ''}">1 cesta (${state.priceOneWay})</button>
+              <button data-iso="${iso}" data-val="2" ${locked ? 'disabled' : ''} class="trip-btn py-2 px-1 rounded-lg text-xs font-semibold transition ${val === 2 ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'} ${locked ? 'opacity-50' : ''}">Obě (${state.priceRoundTrip})</button>
+            </div>
+          `;
+          container.appendChild(card);
+        }
+
+        container.querySelectorAll('.trip-btn:not([disabled])').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await setRecord(state.activePassenger, btn.dataset.iso, Number(btn.dataset.val), 'unpaid');
+            renderSchedule();
+          });
+        });
+
+        document.getElementById('summaryBreakdown').textContent = `${roundTrips}× obě · ${oneWays}× 1 cesta`;
+        document.getElementById('totalAmount').textContent = unpaidTotal;
+      }
+
+      function openQrModal() {
+        let unpaidTotal = 0;
+        for (let i = 0; i < 14; i++) {
+          const d = addDays(currentPeriodStart, i);
+          const iso = toIsoDate(d);
+          const rec = getRecord(state.activePassenger, iso, getShiftForDate(d));
+          if (rec.trips > 0 && rec.status === 'unpaid') {
+            unpaidTotal += rec.trips === 2 ? state.priceRoundTrip : state.priceOneWay;
+          }
+        }
+        const end = addDays(currentPeriodStart, 13);
+        const periodShort = `${formatShortDate(currentPeriodStart)}-${formatShortDate(end)}`;
+        const rawIban = (state.iban || '').replace(/\s+/g, '').toUpperCase();
+        const isValidIban = /^CZ\d{22}$/.test(rawIban);
+        const usedIban = isValidIban ? rawIban : 'CZ6508000000192000145399';
+
+        document.getElementById('qrWarning').classList.toggle('hidden', isValidIban);
+        const cleanName = state.activePassenger.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const msg = `Spolujizda ${cleanName} ${periodShort}`;
+        const spayd = `SPD*1.0*ACC:${usedIban}*AM:${unpaidTotal.toFixed(2)}*CC:CZK*MSG:${msg}`;
+
+        document.getElementById('qrSubtitle').textContent = `${state.activePassenger} · ${periodShort}`;
+        document.getElementById('qrAmountText').textContent = `${unpaidTotal} Kč`;
+        document.getElementById('qrMsgText').textContent = `Zpráva: ${msg}`;
+        document.getElementById('qrIbanDisplay').textContent = usedIban;
+
+        const qrContainer = document.getElementById('qrCodeContainer');
+        qrContainer.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(qrContainer, { text: spayd, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+        }
+
+        const modal = document.getElementById('qrModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeQrModal() {
+        const modal = document.getElementById('qrModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function renderAdminPanel() {
+        const list = document.getElementById('adminSummaryList');
+        list.innerHTML = '';
+        state.passengers.forEach(name => {
+          let unpaid = 0, sent = 0, paid = 0;
+          for (let i = 0; i < 14; i++) {
+            const d = addDays(currentPeriodStart, i);
+            const rec = getRecord(name, toIsoDate(d), getShiftForDate(d));
+            const sum = rec.trips === 2 ? state.priceRoundTrip : rec.trips === 1 ? state.priceOneWay : 0;
+            if (rec.status === 'paid') paid += sum;
+            else if (rec.status === 'sent') sent += sum;
+            else unpaid += sum;
+          }
+          const row = document.createElement('div');
+          row.className = 'bg-white dark:bg-slate-900 rounded-xl p-3 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5';
+          row.innerHTML = `
+            <div class="font-bold text-sm">${name}</div>
+            <div class="flex justify-between"><span class="text-rose-500">Nezaplaceno: ${unpaid} Kč</span><span class="text-amber-500">Odesláno: ${sent} Kč</span><span class="text-emerald-500">Zaplaceno: ${paid} Kč</span></div>
+            ${(unpaid + sent) > 0 ? `<button data-name="${name}" class="confirm-paid-btn w-full py-2 rounded-lg bg-emerald-600 text-white font-bold">Potvrdit platbu (${unpaid + sent} Kč)</button>` : ''}
+          `;
+          list.appendChild(row);
+        });
+        list.querySelectorAll('.confirm-paid-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const name = btn.dataset.name;
+            for (let i = 0; i < 14; i++) {
+              const d = addDays(currentPeriodStart, i);
+              const iso = toIsoDate(d);
+              const rec = getRecord(name, iso, getShiftForDate(d));
+              if (rec.trips > 0 && rec.status !== 'paid') {
+                await setRecord(name, iso, rec.trips, 'paid');
+              }
+            }
+            renderAdminPanel();
+            renderSchedule();
+            showToast(`${name}: potvrzeno`);
+          });
+        });
+      }
+
+      function openSettingsModal() {
+        document.getElementById('ibanInput').value = state.iban || '';
+        document.getElementById('priceOneWayInput').value = state.priceOneWay;
+        document.getElementById('priceRoundTripInput').value = state.priceRoundTrip;
+        document.getElementById('passengersInput').value = state.passengers.join(', ');
+        document.getElementById('adminPanel').classList.toggle('hidden', !adminUnlocked);
+        if (adminUnlocked) renderAdminPanel();
+        const modal = document.getElementById('settingsModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeSettingsModal() {
+        const modal = document.getElementById('settingsModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function copyText(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try { document.execCommand('copy'); showToast('IBAN zkopírován'); } catch (e) { showToast('Chyba kopírování'); }
+        document.body.removeChild(textarea);
+      }
+
+      document.getElementById('prevPeriodBtn').addEventListener('click', () => { currentPeriodStart = addDays(currentPeriodStart, -14); syncFromSupabase(); renderSchedule(); });
+      document.getElementById('nextPeriodBtn').addEventListener('click', () => { currentPeriodStart = addDays(currentPeriodStart, 14); syncFromSupabase(); renderSchedule(); });
+
+      document.getElementById('fillAllShiftsBtn').addEventListener('click', async () => {
+        for (let i = 0; i < 14; i++) {
+          const d = addDays(currentPeriodStart, i);
+          const iso = toIsoDate(d);
+          const rec = getRecord(state.activePassenger, iso, getShiftForDate(d));
+          if (getShiftForDate(d) !== '-' && rec.status !== 'paid') {
+            await setRecord(state.activePassenger, iso, 2, 'unpaid');
+          }
+        }
+        renderSchedule();
+        showToast('Směny zakliknuty (obě)');
       });
 
-      const card = document.createElement('div');
-      card.className = 'admin-card';
-      card.innerHTML = `
-        <div class="admin-row"><strong>${name}</strong></div>
-        <div class="admin-row"><span style="color:var(--red)">Nezaplaceno:</span><strong>${unpaid} Kč</strong></div>
-        <div class="admin-row"><span style="color:var(--orange)">Odesláno (ke kontrole):</span><strong>${sent} Kč</strong></div>
-        <div class="admin-row"><span style="color:var(--green)">Potvrzeno:</span><strong>${paid} Kč</strong></div>
-        ${(unpaid + sent) > 0 ? `<button class="btn-success" onclick="confirmAll('${name}')">Potvrdit vše jako zaplaceno (${unpaid + sent} Kč)</button>` : ''}
-      `;
-      list.appendChild(card);
-    });
-  }
+      document.getElementById('clearPeriodBtn').addEventListener('click', async () => {
+        for (let i = 0; i < 14; i++) {
+          const d = addDays(currentPeriodStart, i);
+          const iso = toIsoDate(d);
+          const rec = getRecord(state.activePassenger, iso, getShiftForDate(d));
+          if (rec.status !== 'paid') await setRecord(state.activePassenger, iso, 0, 'unpaid');
+        }
+        renderSchedule();
+        showToast('Období vymazáno');
+      });
 
-  async function confirmAll(name) {
-    const days = getPeriodDays();
-    const upserts = [];
-    days.forEach(d => {
-      const iso = toISO(d);
-      const shift = getShift(d);
-      const row = getRow(name, iso, shift);
-      if ((row.jizda_tam || row.jizda_zpet) && row.stav !== 'zaplaceno') {
-        upserts.push({
-          kolega: name,
-          datum: iso,
-          jizda_tam: row.jizda_tam,
-          jizda_zpet: row.jizda_zpet,
-          stav: 'zaplaceno'
-        });
-      }
-    });
-    if (!upserts.length) return;
-    const { error } = await sb.from('jizdy').upsert(upserts, { onConflict: 'kolega,datum' });
-    if (error) { toast('Chyba'); return; }
-    toast(`${name}: platba potvrzena!`);
-    showAdmin();
-  }
+      document.getElementById('markSentBtn').addEventListener('click', async () => {
+        for (let i = 0; i < 14; i++) {
+          const d = addDays(currentPeriodStart, i);
+          const iso = toIsoDate(d);
+          const rec = getRecord(state.activePassenger, iso, getShiftForDate(d));
+          if (rec.trips > 0 && rec.status === 'unpaid') {
+            await setRecord(state.activePassenger, iso, rec.trips, 'sent');
+          }
+        }
+        renderSchedule();
+        closeQrModal();
+        showToast('Označeno jako odesláno');
+      });
 
-  function saveSettings() {
-    const iban = document.getElementById('setting-iban').value.trim();
-    localStorage.setItem('spolujizda_iban', iban);
-    toast('IBAN uložen');
-  }
+      document.getElementById('adminUnlockBtn').addEventListener('click', () => {
+        if (adminUnlocked) {
+          adminUnlocked = false;
+          document.getElementById('adminPanel').classList.add('hidden');
+          return;
+        }
+        const pin = prompt('Zadej Admin PIN:');
+        if (pin === ADMIN_PIN) {
+          adminUnlocked = true;
+          document.getElementById('adminPanel').classList.remove('hidden');
+          renderAdminPanel();
+        } else if (pin !== null) {
+          showToast('Špatný PIN');
+        }
+      });
 
-  init();
-</script>
+      document.getElementById('departedBtn').addEventListener('click', () => {
+        showToast('Odjezd zaznamenán (Web Push doplníme v dalším kroku)');
+      });
+
+      document.getElementById('showQrBtn').addEventListener('click', openQrModal);
+      document.getElementById('closeQrModalBtn').addEventListener('click', closeQrModal);
+      document.getElementById('closeQrModalBtn2').addEventListener('click', closeQrModal);
+      document.getElementById('copySpaydBtn').addEventListener('click', () => copyText(document.getElementById('qrIbanDisplay').textContent));
+
+      document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.iban = document.getElementById('ibanInput').value.replace(/\s+/g, '').toUpperCase();
+        state.priceOneWay = Math.max(0, Number(document.getElementById('priceOneWayInput').value) || 0);
+        state.priceRoundTrip = Math.max(0, Number(document.getElementById('priceRoundTripInput').value) || 0);
+        const passengers = document.getElementById('passengersInput').value.split(',').map(s => s.trim()).filter(Boolean);
+        if (passengers.length) {
+          state.passengers = passengers;
+          if (!state.passengers.includes(state.activePassenger)) state.activePassenger = state.passengers[0];
+        }
+        saveState();
+        renderPassengers();
+        renderSchedule();
+        closeSettingsModal();
+        showToast('Nastavení uloženo');
+      });
+
+      document.getElementById('qrModal').addEventListener('click', (e) => { if (e.target.id === 'qrModal') closeQrModal(); });
+      document.getElementById('settingsModal').addEventListener('click', (e) => { if (e.target.id === 'settingsModal') closeSettingsModal(); });
+
+      renderPassengers();
+      renderSchedule();
+      syncFromSupabase();
+    })();
+  </script>
 </body>
 </html>
