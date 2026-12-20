@@ -701,6 +701,42 @@
       renderPassengers();
       renderSchedule();
       syncFromSupabase();
+      const USER_PICKED_KEY = 'spolujizda_user_picked_v1';
+
+      function openWhoModal() {
+        const box = document.getElementById('whoButtons');
+        box.innerHTML = '';
+        state.passengers.forEach(name => {
+          const btn = document.createElement('button');
+          btn.textContent = name;
+          btn.className = 'w-full py-3.5 rounded-2xl bg-slate-100 hover:bg-blue-600 hover:text-white dark:bg-slate-800 dark:hover:bg-blue-600 font-bold text-sm transition active:scale-95';
+          btn.addEventListener('click', () => {
+            state.activePassenger = name;
+            localStorage.setItem(USER_PICKED_KEY, '1');
+            saveState();
+            renderPassengers();
+            renderSchedule();
+            closeWhoModal();
+          });
+          box.appendChild(btn);
+        });
+        document.getElementById('whoModal').classList.remove('hidden');
+        document.getElementById('whoModal').classList.add('flex');
+      }
+
+      function closeWhoModal() {
+        const modal = document.getElementById('whoModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      document.getElementById('switchUserBtn').addEventListener('click', openWhoModal);
+
+      if (!localStorage.getItem(USER_PICKED_KEY)) {
+        openWhoModal();
+      } else {
+        closeWhoModal();
+      }
     })();
   </script>
 </body>
